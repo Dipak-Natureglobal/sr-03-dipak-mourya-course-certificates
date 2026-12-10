@@ -40,3 +40,8 @@ Date: 2026-12-10 · Tier full · Track A · Gate Owner Dipak-Mourya
 - Docker verified. Schema, migrations and transactional import repository built test first: 52 DB tests, 174 domain tests. DEC-021.
 - Not done: HTTP API, admin auth, audit-write for issue and revoke, F-04, F-09, F-11, F-12, F-06, all UI.
 - [NEEDS-OWNER] unchanged: teach-back, `prompts accept`, exam record, admin email, GitHub org and repo. Client B1 to B10 still unsent.
+
+## Update (F-04, F-09)
+- Correction, revocation and admin edit rules and storage done test first: domain 246, API 74 tests. DEC-022. Commits ef21bd1, b55919d, f721973, 343d258.
+- Not done: HTTP API, admin login and password hashing, rate limiting, learner portal, F-11, F-12, UI, end-to-end tests.
+- [NEEDS-OWNER] unchanged: teach-back, `prompts accept`, exam record, admin email, GitHub org and repo. Client B1 to B10 still unsent.

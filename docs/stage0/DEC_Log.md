@@ -310,3 +310,37 @@ Scope: `db/migrations/001_init.sql`, `apps/api/src/db/*` (migrate, course, state
 - Concurrency covered for two simultaneous imports only; not for import vs admin edit.
 - Backup, retention and connection-pool sizing for production are not decided (hosting unconfirmed).
 - Migrations have no down-migration.
+
+## DEC-022 — Certificate correction and admin edits (F-04, F-09), rules and storage (2026-12-10) — technical decisions under owner authority (DEC-018)
+Scope: `packages/domain/src/{certificate-admin,admin}.ts`, `apps/api/src/db/adminRepo.ts`, migration `002_percentage_override.sql`. No HTTP, no login, no UI yet.
+
+**CONFIRMED (earlier decisions, implemented as written)**
+- A correction keeps the certificate id and raises the version; the old document verifies as superseded (client Q4c, D8). Only an admin may correct (client preference, DEC-008). Every edit is audited with actor, reason, old and new (D10, DEC-007). A score that falls below 0.70 revokes the certificate; one that reaches 0.70 issues it (D10). Percentage is an override that never decides eligibility (O3). Withdrawal revokes (D2). Only an admin may undo a withdrawal, with a reason (O5).
+
+**ASSUMPTION (reversible; no client answer)**
+| Rule | Impact if wrong |
+|---|---|
+| A reason is mandatory for EVERY admin edit, not only for reactivation | Drop the check for ordinary edits |
+| A score edit while still passing reissues the certificate (same id, version +1, new score) | The certificate would keep the old score |
+| After a revoke, an admin score edit that reaches 0.70 issues a NEW certificate with a NEW id; the revoked one stays revoked | Alternative: reuse the old id |
+| Reactivating a withdrawn learner never issues a certificate by itself; an admin must run issuing/edit | Auto-issue on reactivation |
+| Name rules: trimmed, 1 to 120 characters, no control characters | Limits are arbitrary defaults |
+| The score edit changes the one stored assessment row for the learner (one row per module, DEC-005) | n/a |
+| Name edits are not applied to a learner's issued certificate unless the certificate is active and the learner still eligible (otherwise the certificate is left as is or revoked by the rule) | A held learner keeps the old name on the certificate |
+
+**Technical choices**
+- `applyAdminEdit` is one transaction. It locks the learner row (`FOR UPDATE`), refuses a stale plan (name, status, score or certificate version changed since the plan was made), applies learner, score, percentage override, certificate and audit, and rolls everything back on any error. The audit actor is the authenticated actor, never a value taken from the plan.
+- A reactivation sets `app.allow_reactivation` for that transaction only, and sets it off again immediately after the update.
+- The domain rules also refuse non-admin actors, so a missing check in a caller does not open the door.
+
+**Evidence**
+- Domain: 246 tests, 99.85% statements. Break-it checks on the rules: 11, each fails a test (an attempt at one was invalid: its pattern appeared twice so the code was not changed, and I redid it properly).
+- Database: `apps/api` 74 tests on PostgreSQL 16, statements 98.9%, branches 90.1%. Break-it checks on `adminRepo`: 9 run. Caught at once: non-admin allowed, reactivation override never set, no rollback, audit actor from the plan. Survived at first and fixed with tests: no row lock, no stale-name check, no certificate version guard. Survived and judged equivalent: (D6) switching the override off right after the update, because `SET LOCAL` already ends with the transaction; (D9) skipping the admin check in the manual revoke, because the domain `revokeCertificate` repeats it.
+- Three of my own domain tests were wrong and fixed (two passed `undefined` through a helper with default parameters, one searched the whole result instead of the audit). One of my concurrency tests was not concurrent (the second database connection opened slowly, so the first edit had finished); it now plans both edits first, and a separate test holds the row lock from another transaction. After the fix, removing the lock makes that test fail.
+
+**Known gaps**
+- No HTTP layer, no login, no session, no rate limit; `Actor` is built by the caller and nothing yet proves who the caller is.
+- Issuing for ALL eligible learners (the batch planner) has no database writer yet; only an admin edit can issue.
+- No admin edit for a learner's timezone or enrolled version (not asked for).
+- Concurrency of an import against an admin edit on the same learner is not tested.
+- The audit log has no index for lookup by learner yet.

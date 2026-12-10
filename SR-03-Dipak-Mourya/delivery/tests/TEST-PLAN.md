@@ -12,8 +12,8 @@ All tests are written before code, run independently on a fresh database, and us
 | T-06 score below 70 or missing gets none | R-3 | 69 fails; blank; non-numeric; below 0; above 100 | Y (red 65acc80) | Y (green) |
 | T-07 valid ID verifies and shows only name, course, issue date | R-4 | no email, no score, no learner ID in response | Y (red 95f3ce7) | Y (green, domain level) |
 | T-08 unknown, revoked or replaced ID does not verify | R-4 | malformed ID; old file after reissue | Y (red 95f3ce7) | Y (green, domain level) |
-| T-09 correction reissues with the same ID, old PDF invalid | R-5 | non-admin refused | N | N |
-| T-10 correction recorded in audit | R-5 | old and new value, actor | N | N |
+| T-09 correction reissues with the same ID, old PDF invalid | R-5 | non-admin refused | Y (red ef21bd1) | Y (green; domain and PostgreSQL, no HTTP/UI) |
+| T-10 correction recorded in audit | R-5 | old and new value, actor | Y (red ef21bd1) | Y (green; domain and PostgreSQL, no HTTP/UI) |
 | T-11 invalid values rejected and previous valid kept | R-6 | score 1.01, -1, "abc"; pct over 100 | Y (red 65acc80) | Y (green) |
 | T-12 M9 excluded and reported | R-6 | does not affect progress | Y (red 65acc80) | Y (green) |
 | T-13 learner sees only own record | R-7 | other learner's ID refused; no lookup by ID without sign-in | N | N |
@@ -22,8 +22,8 @@ All tests are written before code, run independently on a fresh database, and us
 | T-16 admin login good, bad, lockout, logout | R-8 | session invalid after logout | N | N |
 | T-17 import upsert: latest wins, re-import changes nothing, invalid keeps previous | R-6 | duplicate keys; mixed dates; bad header; empty file; CSV injection cells | Y (red 2f9067b) | Y (green; also on PostgreSQL, 06d1be2) |
 | T-18 import cannot reactivate a withdrawn learner | R-11 | row rejected and logged; summary counts | Y (red 2f9067b) | Y (green; also on PostgreSQL, 06d1be2) |
-| T-19 admin edit of name, score, percentage, status audited | R-9 | percentage override never changes eligibility | N | N |
-| T-20 score edit moves the certificate | R-9 | drops below 70 revokes; reaching 70 issues | N | N |
+| T-19 admin edit of name, score, percentage, status audited | R-9 | percentage override never changes eligibility | Y (red ef21bd1) | Y (green; domain and PostgreSQL, no HTTP/UI) |
+| T-20 score edit moves the certificate | R-9 | drops below 70 revokes; reaching 70 issues | Y (red ef21bd1) | Y (green; domain and PostgreSQL, no HTTP/UI) |
 | T-21 audit log append-only and admin-only | R-10 | no edit or delete path | Y (red 06d1be2) | Y (green, database level; no admin-only page yet) |
 | T-22 withdrawal permanent and idempotent | R-11 | double request; learner and import cannot reactivate; unknown ID | N | N |
 | T-23 withdrawal revokes certificate | R-11 | certificate no longer verifies | N | N |
@@ -53,3 +53,9 @@ All tests are written before code, run independently on a fresh database, and us
 - T-17 and T-18 now also covered at the database level. T-21 (append-only) covered at the database level only; the admin-only audit page does not exist yet.
 - Mutation checks on the schema and repository: 9 run, 8 caught (1 after a new test), 1 equivalent. See DEC-021.
 - Still unwritten: T-09, T-10, T-13 to T-16, T-19, T-20, T-22 to T-24.
+
+## Run evidence update (2026-12-10, correction and admin edits)
+- Domain: **246 tests passed** (13 files). API on PostgreSQL 16: **74 tests passed** (3 files). `tsc` clean in both. Coverage: domain 99.85% statements; API 98.9% statements, 90.1% branches.
+- T-09, T-10, T-19, T-20 covered at the domain and database level only. No HTTP or UI test exists for them.
+- Break-it checks: domain 11 (all caught), database 9 (7 caught after 3 added tests, 2 equivalent). See DEC-022.
+- Still unwritten: T-13 to T-16, T-22 to T-24, and every HTTP, login, rate-limit and UI test.
