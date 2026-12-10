@@ -139,6 +139,17 @@ describe("consistency: the database is the last line of defence", () => {
     expect((await pool.query("SELECT status FROM learners")).rows[0].status).toBe("withdrawn");
   });
 
+  it("a stale plan with a blank score cannot erase a stored score (database-level guard)", async () => {
+    await apply(await plan([row({ module_id: "M3", assessment_score: "0.85", completed_at: "2026-11-05T10:00:00Z" })]));
+    // planned against an EMPTY state, so the plan itself carries score null for a later completion
+    const stale = planImport(PM101, { learners: [], records: [] }, [row({ module_id: "M3", assessment_score: "", completed_at: "2026-11-08T10:00:00Z" })]);
+    expect(stale.changes[0].score_hundredths).toBeNull();
+    await apply(stale);
+    const rec = (await loadExistingState(pool, "PM-101")).records[0];
+    expect(rec.score_hundredths).toBe(85);
+    expect(rec.completed_at_ms).toBe(Date.parse("2026-11-08T10:00:00Z"));
+  });
+
   it("an import never changes a stored learner's name or timezone", async () => {
     await apply(await plan([row()]));
     const other = planImport(PM101, { learners: [], records: [] }, [row({ learner_name: "Someone Else", timezone: "Asia/Tokyo", module_id: "M2", completed_at: "2026-11-02T10:00:00Z" })]);
