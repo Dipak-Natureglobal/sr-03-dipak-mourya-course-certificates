@@ -1,0 +1,20 @@
+{
+  "name": "@sr03/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SR-03 API and database layer. Business rules live in @sr03/domain.",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "pg": "8.13.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.2",
+    "@types/pg": "8.11.10",
+    "typescript": "5.6.3",
+    "vitest": "2.1.9",
+    "@vitest/coverage-v8": "2.1.9"
+  }
+}
