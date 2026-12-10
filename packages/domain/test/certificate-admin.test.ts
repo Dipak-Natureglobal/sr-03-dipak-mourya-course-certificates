@@ -114,7 +114,8 @@ describe("T-10 every correction and revocation produces an audit entry", () => {
 
   it("the audit never contains the timezone or any email-like data of the learner", () => {
     const r = correctCertificate(cert(), { learner_name: "Corrected" }, ADMIN, "typo");
-    expect(JSON.stringify(r)).not.toMatch(/Kolkata/);
+    if (!r.ok) throw new Error("expected ok");
+    expect(JSON.stringify(r.audit)).not.toMatch(/Kolkata|timezone/);
   });
 });
 

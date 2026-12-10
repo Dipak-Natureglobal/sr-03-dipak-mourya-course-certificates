@@ -28,6 +28,16 @@ export interface CertPlan {
 
 const MAX_ID_ATTEMPTS = 5;
 
+/** Next id from `newId` that is not in `used`. Fails loudly after 5 tries; the database unique key is the last guard. */
+export function allocateCertificateId(newId: () => string, used: Iterable<string>): string {
+  const taken = new Set(used);
+  for (let i = 0; i < MAX_ID_ATTEMPTS; i++) {
+    const candidate = newId();
+    if (!taken.has(candidate)) return candidate;
+  }
+  throw new Error("could not generate a unique certificate id");
+}
+
 export function planCertificates(
   course: CourseDefinition,
   learners: CertLearner[],
@@ -69,15 +79,7 @@ export function planCertificates(
       continue;
     }
 
-    let id = "";
-    for (let i = 0; i < MAX_ID_ATTEMPTS; i++) {
-      const candidate = newId();
-      if (!usedIds.has(candidate)) {
-        id = candidate;
-        break;
-      }
-    }
-    if (!id) throw new Error("could not generate a unique certificate id");
+    const id = allocateCertificateId(newId, usedIds);
     usedIds.add(id);
 
     actions.push({

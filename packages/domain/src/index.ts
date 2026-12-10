@@ -12,3 +12,8 @@ export { planCertificates } from "./certificate";
 export type { CertLearner, CertAction, CertPlan } from "./certificate";
 export { verifyCertificate, formatLocalDate } from "./verify";
 export type { VerifyDeps, VerifyResult } from "./verify";
+export { correctCertificate, revokeCertificate, isAdmin, cleanName, NAME_MAX } from "./certificate-admin";
+export type { Actor, AdminAuditEntry } from "./certificate-admin";
+export { planAdminEdit } from "./admin";
+export type { EditTarget, AdminEdit, AdminEditPlan, CertificateEffect } from "./admin";
+export { allocateCertificateId } from "./certificate";

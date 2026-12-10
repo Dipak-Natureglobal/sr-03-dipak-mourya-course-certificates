@@ -45,11 +45,12 @@ describe("authorization and input validation (T-15, T-19)", () => {
   });
 
   it("a missing actor is refused", () => {
-    expect(run(target(), { name: "X" }, undefined as unknown as Actor)).toEqual({ ok: false, errors: ["forbidden"] });
+    // call the rule directly: the `run` helper has a default actor, which would hide the missing one
+    expect(planAdminEdit(PM101, target(), { name: "X" }, undefined as unknown as Actor, "r", newId)).toEqual({ ok: false, errors: ["forbidden"] });
   });
 
   it.each(["", "  ", undefined as unknown as string])("a reason is required (%j)", (reason) => {
-    expect(run(target(), { name: "X" }, ADMIN, reason)).toEqual({ ok: false, errors: ["reason required"] });
+    expect(planAdminEdit(PM101, target(), { name: "X" }, ADMIN, reason, newId)).toEqual({ ok: false, errors: ["reason required"] });
   });
 
   it.each([
