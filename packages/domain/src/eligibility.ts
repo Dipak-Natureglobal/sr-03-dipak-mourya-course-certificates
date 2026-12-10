@@ -43,5 +43,16 @@ export function evaluateEligibility(course: CourseDefinition, rows: RawRow[]): E
   if (parsed.hundredths < PASS_MARK_HUNDREDTHS) {
     return { eligible: false, reason: "below pass mark", version, scoreHundredths: parsed.hundredths };
   }
-  return { eligible: true, version, scoreHundredths: parsed.hundredths };
+
+  // D4: the issue date is the latest completion among the mandatory modules. For the assessment it is
+  // the time of the scored row that decided the result. Optional modules never move the date.
+  const latest = new Map<string, number>();
+  for (const r of rows) {
+    const t = parseTimestamp(r.completed_at, r.timezone);
+    if (t === null || r.completed_at.trim() === "") continue;
+    if (r.module_id === assessment.id && r !== scored[0].r) continue;
+    latest.set(r.module_id, Math.max(latest.get(r.module_id) ?? -Infinity, t));
+  }
+  const completedAtMs = Math.max(...def.modules.filter((m) => m.mandatory).map((m) => latest.get(m.id) ?? -Infinity));
+  return { eligible: true, version, scoreHundredths: parsed.hundredths, completedAtMs };
 }

@@ -51,10 +51,28 @@ export interface EligibilityResult {
   version: string | null;
   /** Score in whole hundredths (0.70 = 70), when one was found and valid. */
   scoreHundredths?: number;
+  /** D4: when eligible, the UTC instant of the last required step (latest mandatory module). */
+  completedAtMs?: number;
 }
 
 export interface Progress {
   percent: number;
   completedMandatory: number;
   totalMandatory: number;
+}
+
+export type CertificateStatus = "active" | "revoked";
+
+/** One issued certificate. The id stays the same across corrections; `version` goes up (Q4c, D8). */
+export interface Certificate {
+  certificate_id: string;
+  learner_id: string;
+  course_id: string;
+  version: number;
+  learner_name: string;
+  timezone: string;
+  issued_at_ms: number;
+  score_hundredths: number;
+  status: CertificateStatus;
+  revoked_reason?: string;
 }

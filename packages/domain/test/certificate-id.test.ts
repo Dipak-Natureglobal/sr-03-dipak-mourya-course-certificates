@@ -51,12 +51,16 @@ describe("normalizeCertificateId", () => {
     expect(normalizeCertificateId("  cert-0000-0000-0000-0000 ")).toBe("CERT-0000-0000-0000-0000");
   });
 
-  it.each(["", "CERT-0000", "CERT-0000-0000-0000-000I", "XXXX-0000-0000-0000-0000", "CERT-0000-0000-0000-0000-0000", "' OR 1=1 --", "CERT-0000-0000-0000-0000\n"])(
+  it.each(["", "CERT-0000", "CERT-0000-0000-0000-000I", "XXXX-0000-0000-0000-0000", "CERT-0000-0000-0000-0000-0000", "' OR 1=1 --", "CERT-0000-0000\n-0000-0000", "CERT-0000-0000-0000-0000\nX"])(
     "returns null for %j",
     (bad) => {
       expect(normalizeCertificateId(bad)).toBeNull();
     },
   );
+
+  it("a trailing newline from a paste is trimmed, not rejected", () => {
+    expect(normalizeCertificateId("CERT-0000-0000-0000-0000\n")).toBe("CERT-0000-0000-0000-0000");
+  });
 
   it("returns null for a non-string", () => {
     expect(normalizeCertificateId(undefined as unknown as string)).toBeNull();

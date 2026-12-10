@@ -7,3 +7,8 @@ export { evaluateEligibility, PASS_MARK_HUNDREDTHS } from "./eligibility";
 export { parseCsv, CSV_HEADER } from "./csv";
 export { planImport } from "./import";
 export type { ExistingState, ExistingLearner, ExistingRecord, ImportPlan, RecordChange, AuditEntry, RowOutcome } from "./import";
+export { generateCertificateId, normalizeCertificateId, CERT_ID_PATTERN } from "./certificate-id";
+export { planCertificates } from "./certificate";
+export type { CertLearner, CertAction, CertPlan } from "./certificate";
+export { verifyCertificate, formatLocalDate } from "./verify";
+export type { VerifyDeps, VerifyResult } from "./verify";
