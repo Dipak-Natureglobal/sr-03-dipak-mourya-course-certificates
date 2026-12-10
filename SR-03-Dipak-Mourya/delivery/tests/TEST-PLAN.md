@@ -20,11 +20,11 @@ All tests are written before code, run independently on a fresh database, and us
 | T-14 View Certificate only when completed and passed | R-7 | withdrawn, failed, incomplete | N | N |
 | T-15 admin routes refuse anonymous and learner | R-8 | UI hidden is not enough: direct API call | N | N |
 | T-16 admin login good, bad, lockout, logout | R-8 | session invalid after logout | N | N |
-| T-17 import upsert: latest wins, re-import changes nothing, invalid keeps previous | R-6 | duplicate keys; mixed dates; bad header; empty file; CSV injection cells | Y (red 2f9067b) | Y (green) |
-| T-18 import cannot reactivate a withdrawn learner | R-11 | row rejected and logged; summary counts | Y (red 2f9067b) | Y (green) |
+| T-17 import upsert: latest wins, re-import changes nothing, invalid keeps previous | R-6 | duplicate keys; mixed dates; bad header; empty file; CSV injection cells | Y (red 2f9067b) | Y (green; also on PostgreSQL, 06d1be2) |
+| T-18 import cannot reactivate a withdrawn learner | R-11 | row rejected and logged; summary counts | Y (red 2f9067b) | Y (green; also on PostgreSQL, 06d1be2) |
 | T-19 admin edit of name, score, percentage, status audited | R-9 | percentage override never changes eligibility | N | N |
 | T-20 score edit moves the certificate | R-9 | drops below 70 revokes; reaching 70 issues | N | N |
-| T-21 audit log append-only and admin-only | R-10 | no edit or delete path | N | N |
+| T-21 audit log append-only and admin-only | R-10 | no edit or delete path | Y (red 06d1be2) | Y (green, database level; no admin-only page yet) |
 | T-22 withdrawal permanent and idempotent | R-11 | double request; learner and import cannot reactivate; unknown ID | N | N |
 | T-23 withdrawal revokes certificate | R-11 | certificate no longer verifies | N | N |
 | T-24 search plus pagination consistent | R-12 | page counts match filter; load-more adds no duplicates; empty result | N | N |
@@ -47,3 +47,9 @@ All tests are written before code, run independently on a fresh database, and us
 - New: `certificate-id.test.ts` (17), `certificate.test.ts` (29), `verify.test.ts` (22). T-04..T-08 are covered at the pure-rule level only. No storage, HTTP or database test exists for them.
 - 12 mutation checks, each fails at least one test (see DEC-020). Real export: 199 certificates, unique ids, none withdrawn, re-run issues none.
 - Still unwritten: T-09, T-10, T-13 to T-16, T-19 to T-24. T-17, T-18 have no database-level test (Docker engine not running).
+
+## Run evidence update (2026-12-10, PostgreSQL layer)
+- `apps/api`: 2 files, **52 tests passed** against a disposable `postgres:16-alpine` container; domain package still 174. Coverage of `apps/api/src`: statements 97.85%, branches 92.5%.
+- T-17 and T-18 now also covered at the database level. T-21 (append-only) covered at the database level only; the admin-only audit page does not exist yet.
+- Mutation checks on the schema and repository: 9 run, 8 caught (1 after a new test), 1 equivalent. See DEC-021.
+- Still unwritten: T-09, T-10, T-13 to T-16, T-19, T-20, T-22 to T-24.

@@ -284,3 +284,29 @@ Pure functions only: `planCertificates`, `verifyCertificate`, `generateCertifica
 - No PDF, no HTML certificate, no print layout. No public HTTP endpoint or page. No rate limit on verification.
 - F-04 correction (same-id reissue with version bump) and revoke-by-admin are not built.
 - `issued_at_ms` for the real export is the last mandatory completion, which for some learners is a date long before the pass was recorded: unconfirmed with the client.
+
+## DEC-021 — PostgreSQL schema and transactional import (F-08, F-10 storage) (2026-12-10) — technical decisions under owner authority (DEC-018)
+Scope: `db/migrations/001_init.sql`, `apps/api/src/db/*` (migrate, course, state, importRepo). No HTTP endpoint, no auth, no UI yet.
+
+**CONFIRMED (earlier decisions, now enforced in the database)**
+- Key learner + course + module (DEC-005). Score is whole hundredths 0 to 100 (D6). A withdrawn learner is never reactivated by an import (D11); only an admin transaction that sets `app.allow_reactivation` may (O5). Audit log is append-only (DEC-007, T-21). Learner emails are not stored (DEC-011/012). Courses are data (client Q6).
+
+**Technical choices (reversible)**
+- One active certificate per learner and course is a partial unique index, so concurrent issuing cannot double-issue. A revoked certificate needs a reason; an active one cannot have one. Certificate id format is checked in SQL as well as in code.
+- A module may be flagged `is_assessment` only if mandatory, and at most one per version (D1 as data).
+- `applyImport` runs one transaction: run record, learners, enrollments, progress, audit. Any error rolls everything back. Progress upserts only move forward in time and a null score never erases a stored one, so a stale or forged plan cannot break the rules. An existing learner's name and timezone are never changed by an import.
+- Migrations run once each, in order, under an advisory lock.
+- Tests start ONE disposable `postgres:16-alpine` container on a random local port with a throwaway password, build a fresh schema per test, and remove the container afterwards. Verified: no `sr03-test-*` container remained after any run.
+
+**ASSUMPTION**
+- `import_runs.actor` is a text label (an admin email once admin login exists). No admins table yet.
+- `module_progress` stores no raw `pct_complete` (ignored per Q9), so the audit log does not keep the raw export percentage either. Only a warning entry is written.
+
+**Evidence**: `apps/api`: 2 files, **52 tests passed** on a real PostgreSQL 16 container; `tsc` clean; statements 97.85%, branches 92.5%. Domain package unchanged at 174 tests. Mutation checks on the SQL and repository (9): stale plan overwrites newer, no transaction, import overwrites name, no reactivation trigger, no one-active-certificate index, audit TRUNCATE allowed, score range dropped — each fails a test (1 to 4 failures). Two survived the first run: (R2) a blank score erasing a stored score — a real test gap, fixed by a new test, the break is now caught; (R5) removing the application's empty-actor check — an equivalent mutant, the database `CHECK` still refuses it and nothing is written. Files verified identical to backup after each run.
+
+**Known gaps**
+- No HTTP layer, no authentication, no admin accounts, no password hashing, no rate limit.
+- Certificate and audit writes for issuing and revoking are not in the repository yet (only the import path is).
+- Concurrency covered for two simultaneous imports only; not for import vs admin edit.
+- Backup, retention and connection-pool sizing for production are not decided (hosting unconfirmed).
+- Migrations have no down-migration.
