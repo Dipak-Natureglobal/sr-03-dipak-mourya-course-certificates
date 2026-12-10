@@ -344,3 +344,20 @@ Scope: `packages/domain/src/{certificate-admin,admin}.ts`, `apps/api/src/db/admi
 - No admin edit for a learner's timezone or enrolled version (not asked for).
 - Concurrency of an import against an admin edit on the same learner is not tested.
 - The audit log has no index for lookup by learner yet.
+
+## DEC-023 — HTTP API (admin login, sessions, import, edit, verification, learner withdrawal) and audit-log page deferred (2026-12-10)
+
+**Owner decision (CONFIRMED, relayed by the owner on 2026-12-10):** finish the backend now and open a PR. The audit-log page/endpoint is NOT built in this pass (scope cut). Learner portal UI and end-to-end tests are also not started in this pass.
+
+**Technical choices (under DEC-018 authority)**
+- Server-side sessions instead of the JWT noted in DEC-012: random 256-bit token in an HttpOnly, SameSite=Strict, Secure cookie; only its SHA-256 is stored; 8 h expiry; logout deletes the row at once. Reason: instant revocation, nothing to leak from the database.
+- scrypt (Node built-in, cost stored in the hash) instead of argon2: no native dependency. Minimum password 12 characters.
+- Login rate limit: 5 failures / 15 min per email (any IP) plus a wider per-IP cap; success clears the email counter; identical 401 for unknown email and wrong password. Counters are in memory, so ONE process only; a shared store is needed before scaling out.
+- CSRF: SameSite=Strict plus JSON/CSV content types only. No token yet; revisit when the UI exists.
+- Learner identity comes only from an injected `LearnerAuth`; with none configured the learner routes answer 503. No real learner authentication until Brightpath IT confirms (DEC-018).
+- Public verification: per-IP rate limit, same answer for unknown and malformed ids, no cookies.
+- Audit entries are still written for every import, edit, certificate issue/revoke and withdrawal (append-only table). Only the READ endpoint and page are deferred.
+
+**Security review note:** a review reported that the failed-login path records only the IP counter. Checked against the file: both the email and IP counters are recorded. A multi-IP test was added anyway (5 IPs against one email locks it); removing the email counter makes it fail.
+
+**Not built:** audit-log read endpoint/page (deferred), all UI, PDF certificate, CSV-injection neutralising on export, real learner sign-in, hosting, browser end-to-end tests.

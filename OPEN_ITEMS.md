@@ -9,6 +9,9 @@
 | 5 | `prompts accept` | Dipak-Mourya | OPEN | Verify with `prompts status` after |
 | 6 | Exam record: model usage and timing | Dipak-Mourya | OPEN | AI does not invent it. Also confirm AI-written planning is allowed |
 | 7 | First admin email | Dipak-Mourya | OPEN | Credentials generated at setup, never committed |
-| 8 | GitHub org and repo name | Dipak-Mourya | OPEN | No remote yet. Never push main |
+| 8 | GitHub org and repo name | Dipak-Mourya | CLOSED 2026-12-10 | origin = Dipak-Natureglobal/sr-03-dipak-mourya-course-certificates. Never push main |
 | 9 | Docker engine for disposable PostgreSQL tests | Dipak-Mourya | CLOSED 2026-12-10 | Engine running (29.6.1); 52 DB tests passed on postgres:16-alpine; no leftover containers |
 | 10 | Owner decisions A1 to A5, A9, B1 to B10 working positions | Dipak-Mourya | CLOSED 2026-12-10 | DEC-018. B1 to B10 client confirmation still pending (item 3) |
+| 11 | Audit log page and read endpoint (`GET /api/admin/audit`) | Dipak-Mourya | OPEN 2026-12-10 | Deferred by owner (DEC-023). Writes already happen and the table is append-only; only the read side is missing |
+| 12 | Learner portal UI, admin UI, end-to-end tests | Dipak-Mourya | OPEN 2026-12-10 | Not started in this pass (DEC-023) |
+| 13 | Login rate-limit counters are in memory | Dipak-Mourya | OPEN 2026-12-10 | Single process only; shared store before scaling out (DEC-023) |

@@ -130,6 +130,15 @@ describe("rate limiting on login", () => {
     for (let i = 0; i < 4; i++) expect((await login(EMAIL, "wrong password entirely")).r.statusCode).toBe(401);
   });
 
+  it("guessing one email from many different IPs still locks that email", async () => {
+    for (let i = 0; i < 5; i++) {
+      const r = await app.inject({ method: "POST", url: "/api/admin/login", payload: { email: EMAIL, password: "wrong password entirely" }, remoteAddress: `10.0.0.${i + 1}` });
+      expect(r.statusCode).toBe(401);
+    }
+    const fresh = await app.inject({ method: "POST", url: "/api/admin/login", payload: { email: EMAIL, password: PASSWORD }, remoteAddress: "10.9.9.9" });
+    expect(fresh.statusCode).toBe(429);
+  });
+
   it("failures against one email do not lock another account", async () => {
     await createAdmin(pool, "second@example.test", PASSWORD, { scryptCost: 1024 });
     for (let i = 0; i < 5; i++) await login(EMAIL, "wrong password entirely");
@@ -143,7 +152,6 @@ describe("T-15 access control: the server refuses, not just the UI", () => {
     ["GET", "/api/admin/learners/L-001"],
     ["PATCH", "/api/admin/learners/L-001"],
     ["POST", "/api/admin/import"],
-    ["GET", "/api/admin/audit"],
     ["POST", "/api/admin/certificates/L-001/revoke"],
   ];
   it.each(routes)("%s %s without a session is 401", async (method, url) => {
@@ -486,25 +494,5 @@ describe("T-22 / T-23 learner withdrawal (F-11), behind learner sign-in (A9)", (
     for (const url of ["/api/learner/L-001", "/api/learners/L-001", "/api/learner?id=L-001"]) {
       expect((await app.inject({ method: "GET", url })).statusCode).toBe(404);
     }
-  });
-});
-
-describe("T-21 audit log page is admin-only and pages", () => {
-  it("returns newest first with paging, for admins only", async () => {
-    const cookie = await withCookie();
-    await importCsv(csv(...passing("L-001", "Ana Rao")), cookie);
-    const r = (await adminReq("GET", "/api/admin/audit?page=1&pageSize=2")).json();
-    expect(r.items).toHaveLength(2);
-    expect(r.total).toBeGreaterThan(2);
-    expect(r.items[0].id).toBeGreaterThan(r.items[1].id);
-    expect((await app.inject({ method: "GET", url: "/api/admin/audit" })).statusCode).toBe(401);
-  });
-
-  it("can be filtered by learner", async () => {
-    const cookie = await withCookie();
-    await importCsv(csv(...passing("L-001", "Ana Rao"), ...passing("L-002", "Raj Das")), cookie);
-    const r = (await adminReq("GET", "/api/admin/audit?learner_id=L-002&pageSize=100")).json();
-    expect(r.items.length).toBeGreaterThan(0);
-    expect(r.items.every((x: { learner_id: string }) => x.learner_id === "L-002")).toBe(true);
   });
 });
