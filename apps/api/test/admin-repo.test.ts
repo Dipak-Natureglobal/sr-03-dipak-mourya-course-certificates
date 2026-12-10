@@ -202,21 +202,98 @@ describe("authorization and atomicity", () => {
     expect((await learner()).name).toBe("Someone Else First");
   });
 
-  it("two admins editing the same learner at once: both are applied one after the other, never two active certificates", async () => {
+  it("two admins applying plans made from the same state at the same moment: one wins, one is stale, never two active certificates", async () => {
     await seed(PASSING());
     await issueFor();
-    const one = async (e: Parameters<typeof edit>[0]) => {
+    const t = (await loadEditTarget(pool, PM101, "L-001"))!;
+    const planA = planAdminEdit(PM101, t, { name: "Name A" }, ADMIN, "r", newId);
+    const planB = planAdminEdit(PM101, t, { name: "Name B" }, ADMIN, "r", newId);
+    if (!planA.ok || !planB.ok) throw new Error("plan");
+    const go = async (plan: typeof planA) => {
       try {
-        await edit(e);
+        await applyAdminEdit(pool, { courseId: "PM-101", learnerId: "L-001", actor: ADMIN, plan });
         return "ok";
-      } catch (err) {
-        return (err as Error).message;
+      } catch (e) {
+        return (e as Error).message;
       }
     };
-    const results = await Promise.all([one({ name: "Name A" }), one({ name: "Name B" })]);
-    expect(results.filter((r) => r === "ok").length).toBeGreaterThanOrEqual(1);
-    expect((await certs()).filter((c) => c.status === "active")).toHaveLength(1);
-    expect((await certs())[0].learner_name).toBe((await learner()).name);
+    const results = await Promise.all([go(planA), go(planB)]);
+    expect(results.filter((r) => r === "ok")).toHaveLength(1);
+    expect(results.filter((r) => /stale/i.test(r))).toHaveLength(1);
+    const c = await certs();
+    expect(c.filter((x) => x.status === "active")).toHaveLength(1);
+    expect(c[0].version).toBe(2);
+    expect(c[0].learner_name).toBe((await learner()).name);
+  });
+});
+
+describe("stale and concurrent edits with no certificate involved (each guard on its own)", () => {
+  it("a name plan made before another admin renamed the learner is refused, even with no certificate", async () => {
+    await seed(PASSING());
+    const t = (await loadEditTarget(pool, PM101, "L-001"))!;
+    const plan = planAdminEdit(PM101, t, { name: "From Plan" }, ADMIN, "r", newId);
+    if (!plan.ok) throw new Error("plan");
+    await edit({ name: "Someone Else First" });
+    expect(await failure(applyAdminEdit(pool, { courseId: "PM-101", learnerId: "L-001", actor: ADMIN, plan }))).toMatch(/stale/i);
+    expect((await learner()).name).toBe("Someone Else First");
+    expect((await pool.query("SELECT count(*)::int AS n FROM audit_log WHERE action='edit_name'")).rows[0].n).toBe(1);
+  });
+
+  it("two admins renaming the same learner at the same moment: exactly one wins, the other is told it is stale, one audit entry", async () => {
+    await seed(PASSING());
+    const t = (await loadEditTarget(pool, PM101, "L-001"))!;
+    const planA = planAdminEdit(PM101, t, { name: "Name A" }, ADMIN, "r", newId);
+    const planB = planAdminEdit(PM101, t, { name: "Name B" }, ADMIN, "r", newId);
+    if (!planA.ok || !planB.ok) throw new Error("plan");
+    const go = async (plan: typeof planA) => {
+      try {
+        await applyAdminEdit(pool, { courseId: "PM-101", learnerId: "L-001", actor: ADMIN, plan });
+        return "ok";
+      } catch (e) {
+        return (e as Error).message;
+      }
+    };
+    const results = await Promise.all([go(planA), go(planB)]);
+    expect(results.filter((r) => r === "ok")).toHaveLength(1);
+    expect(results.filter((r) => /stale/i.test(r))).toHaveLength(1);
+    expect((await pool.query("SELECT count(*)::int AS n FROM audit_log WHERE action='edit_name'")).rows[0].n).toBe(1);
+  });
+
+  it("the learner row is locked: an edit waits for a writer in progress and then sees its result, so no update is lost", async () => {
+    await seed(PASSING());
+    const t = (await loadEditTarget(pool, PM101, "L-001"))!;
+    const plan = planAdminEdit(PM101, t, { name: "From Plan" }, ADMIN, "r", newId);
+    if (!plan.ok) throw new Error("plan");
+
+    // Another writer is part-way through renaming the same learner and has not committed yet.
+    const holder = await pool.connect();
+    try {
+      await holder.query("BEGIN");
+      await holder.query("UPDATE learners SET name = 'Holder' WHERE learner_id = 'L-001'");
+      const applying = applyAdminEdit(pool, { courseId: "PM-101", learnerId: "L-001", actor: ADMIN, plan }).then(
+        () => "ok",
+        (e: Error) => e.message,
+      );
+      await new Promise((r) => setTimeout(r, 500)); // let the edit reach its first read of the learner row
+      await holder.query("COMMIT");
+      // With the lock the edit read the row AFTER the holder committed, saw the new name and refused. Without it,
+      // it read the old name, passed its check, waited at the UPDATE, then silently overwrote 'Holder'.
+      expect(await applying).toMatch(/stale/i);
+    } finally {
+      holder.release();
+    }
+    expect((await learner()).name).toBe("Holder");
+  });
+
+  it("a certificate plan made before a score edit cannot overwrite the newer score (version guard alone)", async () => {
+    await seed(PASSING());
+    await issueFor();
+    const t = (await loadEditTarget(pool, PM101, "L-001"))!;
+    const nameOnly = planAdminEdit(PM101, t, { name: "Renamed" }, ADMIN, "r", newId);
+    if (!nameOnly.ok) throw new Error("plan");
+    await edit({ score: "0.90" }); // certificate becomes version 2 with score 90; the name is unchanged
+    expect(await failure(applyAdminEdit(pool, { courseId: "PM-101", learnerId: "L-001", actor: ADMIN, plan: nameOnly }))).toMatch(/stale/i);
+    expect((await certs())[0]).toMatchObject({ version: 2, score_hundredths: 90, learner_name: "Test Learner" });
   });
 });
 
