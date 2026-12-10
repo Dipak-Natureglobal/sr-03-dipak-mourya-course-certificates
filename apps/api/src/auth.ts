@@ -40,14 +40,23 @@ export async function createAdmin(pool: pg.Pool, email: string, password: string
 
 export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
-/** In-memory sliding window, keyed by string. One process only (see DEC-023); swap for a shared store if scaled out. */
+export interface Reservation {
+  t: number;
+  settled: boolean;
+}
+
+/**
+ * In-memory sliding window, keyed by string. One process only (see DEC-023); swap for a shared store if scaled out.
+ * An attempt is reserved (record) before any await. A failure settles it; a success releases its own reservation and
+ * clears only SETTLED failures, so other requests still in flight are never wiped.
+ */
 export class SlidingWindow {
-  private hits = new Map<string, number[]>();
+  private hits = new Map<string, Reservation[]>();
   constructor(private max: number, private windowMs: number, private now: () => number) {}
 
-  private live(key: string): number[] {
+  private live(key: string): Reservation[] {
     const t = this.now();
-    const list = (this.hits.get(key) ?? []).filter((x) => x > t - this.windowMs);
+    const list = (this.hits.get(key) ?? []).filter((x) => x.t > t - this.windowMs);
     if (list.length) this.hits.set(key, list);
     else this.hits.delete(key);
     return list;
@@ -56,22 +65,28 @@ export class SlidingWindow {
   retryAfter(key: string): number {
     const list = this.live(key);
     if (list.length < this.max) return 0;
-    return Math.max(1, Math.ceil((list[0] + this.windowMs - this.now()) / 1000));
+    return Math.max(1, Math.ceil((list[0].t + this.windowMs - this.now()) / 1000));
   }
-  record(key: string): void {
+  record(key: string): Reservation {
     const list = this.live(key);
-    list.push(this.now());
+    const r = { t: this.now(), settled: false };
+    list.push(r);
     this.hits.set(key, list);
     if (this.hits.size > 10_000) for (const k of [...this.hits.keys()]) this.live(k);
+    return r;
   }
-  /** Undo the most recent record for a key (a reserved attempt that turned out to be a success). */
-  release(key: string): void {
-    const list = this.live(key);
-    list.pop();
+  /** Mark a reservation as a finished failure: it now counts until the window passes or a success clears it. */
+  settle(r: Reservation): void {
+    r.settled = true;
+  }
+  release(key: string, r: Reservation): void {
+    const list = this.live(key).filter((x) => x !== r);
     if (list.length) this.hits.set(key, list);
     else this.hits.delete(key);
   }
-  clear(key: string): void {
-    this.hits.delete(key);
+  clearSettled(key: string): void {
+    const list = this.live(key).filter((x) => !x.settled);
+    if (list.length) this.hits.set(key, list);
+    else this.hits.delete(key);
   }
 }

@@ -35,6 +35,7 @@ export interface AppOptions {
   scryptCost?: number;
   loginLimit?: { max: number; windowMs: number };
   verifyLimit?: { max: number; windowMs: number };
+  trustProxy?: boolean;
 }
 
 const SESSION_COOKIE = "sr03_session";
@@ -61,7 +62,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   // A real hash to compare against when the email is unknown, so both failures cost the same time.
   const dummyHash = await hashPassword(randomBytes(16).toString("hex"), opts.scryptCost);
 
-  const app = Fastify({ logger: false, bodyLimit: 64 * 1024 });
+  const app = Fastify({ logger: false, bodyLimit: 64 * 1024, trustProxy: opts.trustProxy ?? false });
   await app.register(cookie);
 
   app.addContentTypeParser("text/csv", { parseAs: "string", bodyLimit: CSV_LIMIT }, (_req, body, done) => done(null, body));
@@ -116,14 +117,19 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     if (wait > 0) return reply.code(429).header("Retry-After", String(wait)).send({ error: "too many attempts, try later" });
 
     // Reserve the attempt BEFORE any await, so a parallel burst cannot all pass the check above. A success undoes it.
-    failures.record(emailKey);
-    ipFailures.record(ipKey);
+    const emailRes = failures.record(emailKey);
+    const ipRes = ipFailures.record(ipKey);
 
     const admin = (await pool.query("SELECT admin_id, password_hash FROM admins WHERE email = $1", [email])).rows[0];
     const ok = await verifyPassword(body.password, admin?.password_hash ?? dummyHash);
-    if (!admin || !ok) return reply.code(401).send({ error: "invalid email or password" });
-    failures.clear(emailKey);
-    ipFailures.release(ipKey);
+    if (!admin || !ok) {
+      failures.settle(emailRes);
+      ipFailures.settle(ipRes);
+      return reply.code(401).send({ error: "invalid email or password" });
+    }
+    failures.clearSettled(emailKey);
+    failures.release(emailKey, emailRes);
+    ipFailures.release(ipKey, ipRes);
 
     const token = randomBytes(32).toString("base64url");
     await pool.query("DELETE FROM sessions WHERE expires_at <= $1", [new Date(now())]);

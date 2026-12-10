@@ -5,7 +5,9 @@
   "type": "module",
   "description": "SR-03 API and database layer. Business rules live in @sr03/domain.",
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "start": "tsx src/main.ts",
+    "create-admin": "tsx src/create-admin.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.1",
