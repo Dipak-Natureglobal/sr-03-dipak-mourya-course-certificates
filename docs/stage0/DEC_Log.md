@@ -246,3 +246,41 @@ Pure function `planImport(course, existingState, rows)`; no storage. The caller 
 - CSV malformed lines are returned by `parseCsv`, not by `planImport`; the endpoint must include them in the admin summary.
 - No length or control-character limit on learner names yet.
 - Spreadsheet-formula neutralisation (`=`, `+`, `-`, `@`) belongs where names are exported or rendered; not built.
+
+## DEC-020 — Certificate issuing and public verification (F-02, F-03) (2026-12-10) — technical decisions under owner authority (DEC-018)
+Pure functions only: `planCertificates`, `verifyCertificate`, `generateCertificateId`. No storage, no PDF, no HTTP yet.
+
+**CONFIRMED (earlier decisions, implemented as written)**
+- Eligibility: all mandatory modules + final assessment >= 0.70, never for withdrawn learners (client Q1, Q4a; DEC-008).
+- Public verification: by certificate id only, no login, shows only name, course, issue date; revoked certificates do not verify (client Q8, Q10).
+- Corrections keep the same certificate id; the old document stops being valid (client Q4c) — the `version` field and the "superseded" result make this possible. The correction action itself (F-04) is NOT built.
+- Issue date shown in the learner's timezone (client Q10, DEC-004).
+
+**ASSUMPTION (awaiting client; reversible)**
+| Rule | Impact if wrong |
+|---|---|
+| B2/D2: a withdrawn learner's active certificate is revoked automatically | Move revoke to a manual admin action: one branch in `planCertificates` |
+| B3/D3: the certificate holds the score; verification never shows it | The score is stored but never returned by verification, so only the certificate template changes |
+| B1/D1: final assessment = flagged module (M3, M5, M7) | Data flag only |
+| Issue date (D4) = the latest completion among the mandatory modules; for the assessment, the time of the scored row that decided the result | If the client means "date the score was entered" or "today", change one function |
+| An eligible learner whose earlier certificate was revoked is NOT reissued automatically; flagged `needs-admin` | Auto-reissue would undo a deliberate admin revoke |
+| A score that falls below the pass mark revokes the certificate (D10) | Same branch as withdrawal |
+| Unresolved version: hold, never revoke and never issue | Protects a valid certificate from a data glitch |
+
+**Design choices (technical)**
+- Id: `CERT-XXXX-XXXX-XXXX-XXXX`, 80 random bits from the platform CSPRNG, Crockford alphabet (no I, L, O, U). Not sequential, so it cannot be enumerated. Uniqueness is checked against existing ids with up to 5 retries, then it fails loudly; the database unique constraint must also enforce it (not built).
+- Verification: malformed ids are rejected before any lookup and look identical to unknown ids (no probing oracle). A presented document version lower than the current one gives "superseded"; higher gives "not_found". A revoked certificate returns no name.
+- A trailing newline or spaces in a pasted id are trimmed (accepted); a newline inside the id is rejected.
+
+**Evidence**
+- 174 tests, 11 files, `tsc` clean; statements 99.79%, branches 97.44%.
+- Real export (planner output fed to the certificate planner): **199 certificates issued**, 0 held, 0 revoked; all ids unique; 0 for withdrawn learners; lowest score 70; issue dates 2026-07-16 to 2026-12-09. A second run changes nothing (199 unchanged). Matches the independent Python count (199).
+- 12 mutation checks, each makes a test fail: reissue when active exists, never revoke on withdrawal, revoke on version hold, auto-reissue after revoke, skip id collision check, revoked still valid, old version still valid, leaking the score, issue date in UTC not learner timezone, querying the store before the format check, 9 bytes of entropy, optional modules moving the issue date. All files verified identical to backup afterwards.
+- One test of mine was wrong, not the code: it expected a trailing newline to be rejected while the same file says input is trimmed. Fixed the test and added an embedded-newline case.
+
+**Known gaps (not built or not tested)**
+- No storage, so no database unique constraint, no transaction around issuing, and no concurrency test (two runs issuing at once).
+- No audit entries are produced for issue or revoke yet (the planner returns actions; the caller must audit).
+- No PDF, no HTML certificate, no print layout. No public HTTP endpoint or page. No rate limit on verification.
+- F-04 correction (same-id reissue with version bump) and revoke-by-admin are not built.
+- `issued_at_ms` for the real export is the last mandatory completion, which for some learners is a date long before the pass was recorded: unconfirmed with the client.

@@ -30,3 +30,8 @@ Date: 2026-12-10 · Tier full · Track A · Gate Owner Dipak-Mourya
 - F-08 and F-05 planner done at the pure level: 106 tests, commits 2f9067b (red) and the implementation commit after it. DEC-019 added.
 - Not done: database storage and its tests (Docker engine not running), import endpoint, admin UI.
 - [NEEDS-OWNER] start Docker Desktop; teach-back; `prompts accept`; exam record; admin email; GitHub org and repo.
+
+## Update (certificates and verification)
+- F-02, F-03 done at the pure level: 174 tests, commits 95f3ce7 (red), implementation commit, DEC-020.
+- Not done: storage, PDF/HTML certificate, HTTP endpoints, F-04 correction, audit writes for issue and revoke.
+- [NEEDS-OWNER] unchanged: Docker Desktop, teach-back, `prompts accept`, exam record, admin email, GitHub org and repo. Client B1 to B10 still unsent.

@@ -1,7 +1,7 @@
 f_id,feature,req_refs,epic_ref,use_case_ref,screen_refs,invariant_refs,test_ids,phase,status,pm_ids,release_ref,notes
 F-01,Progress % per learner per course (recomputed from mandatory modules),R-1;R-2,EP-1,,,INV-1,T-01;T-02;T-03,domain,tests-green,,,DEC-008 pass mark and version rule decided
-F-02,Auto certificate on completion (mandatory modules and score >= 0.70),R-3,EP-2,,,INV-2,T-04;T-05;T-06,domain,tests-green,,,DEC-006 DEC-008; final assessment module = D1 default, client confirm
-F-03,Public certificate verification by ID,R-4,EP-3,,,INV-3,T-07;T-08,scaffold,planned,,,DEC-008; shows name course issue date only
+F-02,Auto certificate on completion (mandatory modules and score >= 0.70),R-3,EP-2,,,INV-2,T-04;T-05;T-06,domain,tests-green (pure rules only; no storage/PDF/HTTP),,,DEC-006 DEC-008; final assessment module = D1 default, client confirm
+F-03,Public certificate verification by ID,R-4,EP-3,,,INV-3,T-07;T-08,domain,tests-green (pure rules only; no storage/PDF/HTTP),,,DEC-008; shows name course issue date only
 F-04,Certificate correction (same ID reissue; revoke),R-5,EP-3,,,INV-3,T-09;T-10,scaffold,planned,,,DEC-008; refund revoke rule open
 F-05,Input validation and reconciliation,R-6,EP-1,,,INV-1,T-11;T-12,domain,tests-green,,,M9 excluded; dates DEC-004
 F-06,Learner portal sign-in and own record view,R-7,EP-4,,,INV-4,T-13;T-14,scaffold,planned,,,Auth method [UNVERIFIED] pending Brightpath IT; behind AuthProvider interface

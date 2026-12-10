@@ -7,11 +7,11 @@ All tests are written before code, run independently on a fresh database, and us
 | T-01 progress = completed mandatory / total mandatory | R-1 | 0 of n, n of n, one missing; optional modules ignored | Y (red 65acc80) | Y (green) |
 | T-02 progress never above 100 and ignores export `pct_complete` | R-1 | export value 175 | Y (red 65acc80) | Y (green) |
 | T-03 enrolled version = earliest row | R-2 | later rows stamped 3; mixed date formats | Y (red 65acc80) | Y (green) |
-| T-04 completion with score 70 issues exactly one certificate | R-3 | score 70 passes; repeat run issues no second | Y (red 65acc80) | Y (green) |
+| T-04 completion with score 70 issues exactly one certificate | R-3 | score 70 passes; repeat run issues no second | Y (red 65acc80, 95f3ce7) | Y (green, domain level) |
 | T-05 withdrawn learner gets none | R-3 | complete and withdrawn | Y (red 65acc80) | Y (green) |
 | T-06 score below 70 or missing gets none | R-3 | 69 fails; blank; non-numeric; below 0; above 100 | Y (red 65acc80) | Y (green) |
-| T-07 valid ID verifies and shows only name, course, issue date | R-4 | no email, no score, no learner ID in response | N | N |
-| T-08 unknown, revoked or replaced ID does not verify | R-4 | malformed ID; old file after reissue | N | N |
+| T-07 valid ID verifies and shows only name, course, issue date | R-4 | no email, no score, no learner ID in response | Y (red 95f3ce7) | Y (green, domain level) |
+| T-08 unknown, revoked or replaced ID does not verify | R-4 | malformed ID; old file after reissue | Y (red 95f3ce7) | Y (green, domain level) |
 | T-09 correction reissues with the same ID, old PDF invalid | R-5 | non-admin refused | N | N |
 | T-10 correction recorded in audit | R-5 | old and new value, actor | N | N |
 | T-11 invalid values rejected and previous valid kept | R-6 | score 1.01, -1, "abc"; pct over 100 | Y (red 65acc80) | Y (green) |
@@ -41,3 +41,9 @@ All tests are written before code, run independently on a fresh database, and us
 - Mutation checks (import): allow reactivation, blank overwrites score, older row overwrites newer, earliest duplicate wins. Each fails one test; code restored and verified identical to backup.
 - Real export, end to end: 1,325 added, 103 skipped, 0 failed, 0 held; re-import 0 changes.
 - Still unwritten: T-07 to T-10, T-13 to T-16, T-19 to T-24.
+
+## Run evidence update (2026-12-10, certificates and verification)
+- `npx vitest run`: 11 files, **174 tests passed**; `tsc` clean. Coverage of `src/`: statements 99.79%, branches 97.44%, functions 96.15%.
+- New: `certificate-id.test.ts` (17), `certificate.test.ts` (29), `verify.test.ts` (22). T-04..T-08 are covered at the pure-rule level only. No storage, HTTP or database test exists for them.
+- 12 mutation checks, each fails at least one test (see DEC-020). Real export: 199 certificates, unique ids, none withdrawn, re-run issues none.
+- Still unwritten: T-09, T-10, T-13 to T-16, T-19 to T-24. T-17, T-18 have no database-level test (Docker engine not running).
