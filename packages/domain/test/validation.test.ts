@@ -15,14 +15,21 @@ describe("T-11 invalid values are rejected", () => {
     expect(result.reasons).toContain(reason);
   });
 
-  it("pct_complete above 100 is rejected", () => {
+  it("pct_complete above 100 does NOT reject the row: the field is ignored (Q9), so a warning only", () => {
     const result = validateRow(PM101, row({ pct_complete: "175" }));
-    expect(result.status).toBe("rejected");
-    expect(result.reasons).toContain("percentage out of range");
+    expect(result.status).toBe("ok");
+    expect(result.warnings).toContain("percentage ignored: out of range");
   });
 
-  it("pct_complete below 0 is rejected", () => {
-    expect(validateRow(PM101, row({ pct_complete: "-5" })).status).toBe("rejected");
+  it("pct_complete below 0 or not a number is also ignored with a warning", () => {
+    expect(validateRow(PM101, row({ pct_complete: "-5" })).status).toBe("ok");
+    const r = validateRow(PM101, row({ pct_complete: "12.5" }));
+    expect(r.status).toBe("ok");
+    expect(r.warnings).toContain("percentage ignored: invalid");
+  });
+
+  it("a valid percentage gives no warning", () => {
+    expect(validateRow(PM101, row({ pct_complete: "100" })).warnings).toEqual([]);
   });
 
   it("a blank score is valid on a non-assessment module", () => {
@@ -46,6 +53,17 @@ describe("T-11 invalid values are rejected", () => {
 });
 
 describe("T-12 module M9 is excluded and reported", () => {
+  it("module membership is checked against the RESOLVED version, not the row's stamp (Q2)", () => {
+    // M3 exists only in version 1. The row is stamped 3 by the export error; the learner enrolled on 1.
+    const stamped = row({ module_id: "M3", enrolled_version: "3" });
+    expect(validateRow(PM101, stamped).status).toBe("excluded");
+    expect(validateRow(PM101, stamped, "1").status).toBe("ok");
+  });
+
+  it("M9 stays excluded whichever version is resolved", () => {
+    expect(validateRow(PM101, row({ module_id: "M9", enrolled_version: "3" }), "1").status).toBe("excluded");
+  });
+
   it("a row for a module not in the course version is excluded, not rejected", () => {
     const result = validateRow(PM101, row({ module_id: "M9", enrolled_version: "1" }));
     expect(result.status).toBe("excluded");
