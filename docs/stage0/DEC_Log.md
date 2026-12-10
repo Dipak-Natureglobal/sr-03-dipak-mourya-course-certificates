@@ -178,3 +178,47 @@ CLIENT-CONFIRM items D1, D2, D3 go to the client as one reply. Brightpath IT ite
 - Evidence (real export, 1,428 rows, 390 learners; TS rules agree with an independent Python count): rows ok 1,406, excluded 22, rejected 0; warnings 37 (percentage over 100). Learners: **199 eligible, 34 below pass mark, 141 mandatory module incomplete, 16 withdrawn.** Assumes M3, M5, M7 are the final assessments (D1, unconfirmed) and that a row with `completed_at` is a completed module (DEC-016).
 - **Newly found, for the client:** 14 rows are module M3 (a version 1 module) for learners whose earliest row says version 2 or 3. They are excluded. Either the earliest row's stamp is wrong too, or the module row is. Affects learners whose earliest version is 2 (13) or 3 (1). Ask the client which is correct before any of these learners is certified. Eligibility for them is currently decided without those rows.
 - Not 24 hours of data to hold: 0 learners are held for an unresolved version in this export.
+
+## DEC-018 — Owner decisions on A1 to A9, B1 to B10, and AI authority (2026-12-10) — stated by owner Dipak-Mourya
+Three lists are kept apart on purpose: CONFIRMED, ASSUMPTION (working position), UNRESOLVED.
+
+### CONFIRMED (decided by the owner, or answered by the client and recorded earlier)
+- A1 Commit planning documents on `feat/domain-rules` in a separate commit. Never commit `.ai-first/` runtime files.
+- A2 Build the database and CSV import (F-08, F-05), test first.
+- A3 Tests use a disposable PostgreSQL container in Docker. Independent, repeatable, isolated.
+- A4 First admin email: owner will provide it. Credentials generated at setup, never committed, never logged.
+- A5 Feature branches and PRs only. Never push `main`. Owner supplies the GitHub org and repo name before any remote is added.
+- A9 Learner self-withdrawal requires learner sign-in. Tests use a fake auth provider until Brightpath confirms integration.
+- Stack: Next.js, Fastify, PostgreSQL (DEC-012). Hosting and deployment remain unconfirmed.
+- Client answers Q1 to Q10 and F-3 (DEC-008, DEC-010, DEC-011): pass mark 70, earliest-row version, mandatory-only progress, admin-only correction, public verification shows name, course, issue date.
+
+### ASSUMPTION (owner accepted my recommendation as the working position; CLIENT HAS NOT BEEN ASKED YET, message not delivered)
+| # | Working position | Impact if the client says otherwise |
+|---|---|---|
+| B1 | Final assessment is the last mandatory module (M3 v1, M5 v2, M7 v3), stored as the `is_assessment` data flag | Change data flags only, no code change |
+| B2 | Withdrawn revokes the certificate automatically, logged, admin-reversible | Switch one setting, or move revoke to a manual admin action |
+| B3 | Certificate shows score; public verification page does not | Template flag |
+| B4 | Adding a course needs a definition, a course column and a pass mark | None (explanation only) |
+| B5 | `pct_complete` ignored; progress recomputed | None (client already agreed in Q9) |
+| B6 | Import has no email or date of birth column | None (fact from the file) |
+| B7 | M9 rows (L-081, L-085, L-131, L-153, L-190, L-283, L-364, L-378) excluded | Include them if M9 is a real module |
+| B8 | The 14 M3 rows on version 2 or 3 learners are excluded; those learners are judged on their earliest-row version | May change eligibility for up to 14 learners |
+| B9 | Learner self-withdrawal means Withdrawn, same rules as B2 | Withdrawal rule changes |
+| B10 | `dd/mm/yyyy` rows are day-first; zone-less rows are learner-local time | Re-parse the 40 non-ISO rows |
+
+### UNRESOLVED (not decided, nothing assumed)
+- Brightpath IT: single sign-on or API support, standard used, test environment and test accounts, email-to-Learner ID mapping, hosting provider, deployment ownership, domain. Preferred: existing Brightpath login; fallback: one-time email code, subject to confirmation. **Learner authentication is not implemented until these are confirmed.**
+- A6 HG-1 teach-back: pending until the owner personally confirms. Not marked complete.
+- A7 Exam record: the owner will complete model usage and timing from their notes. The AI does not invent it, and does not claim the exam requirements are met.
+- A8 `prompts accept`: the owner will run it in PowerShell. Pending until verified with `prompts status`.
+- A4 Admin email and A5 GitHub org and repo name: pending from the owner.
+
+### AI working authority (owner instruction)
+1. Routine technical choices: simplest reliable, maintainable option. Do not ask about minor details.
+2. Architecture, database design, validation, API structure, testing, code layout: engineering judgement.
+3. Unclear requirement: write an ASSUMPTION and its impact.
+4. Business rules (eligibility, scoring, refunds, withdrawal, learner access, data interpretation): never invent or silently change a confirmed requirement.
+5. A missing decision that materially affects the build: list options, recommend one, ask the owner.
+6. Keep confirmed, assumption and unresolved apart in this log.
+7. Never mark a task, test, command or approval complete unless verified.
+8. Per feature: review requirements; list positive, negative and edge cases; write independent tests first; implement; run; fix; review security, validation and business logic; update docs and this log; commit only relevant approved changes.
