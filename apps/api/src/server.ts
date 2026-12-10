@@ -115,14 +115,15 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const wait = Math.max(failures.retryAfter(emailKey), ipFailures.retryAfter(ipKey));
     if (wait > 0) return reply.code(429).header("Retry-After", String(wait)).send({ error: "too many attempts, try later" });
 
+    // Reserve the attempt BEFORE any await, so a parallel burst cannot all pass the check above. A success undoes it.
+    failures.record(emailKey);
+    ipFailures.record(ipKey);
+
     const admin = (await pool.query("SELECT admin_id, password_hash FROM admins WHERE email = $1", [email])).rows[0];
     const ok = await verifyPassword(body.password, admin?.password_hash ?? dummyHash);
-    if (!admin || !ok) {
-      failures.record(emailKey);
-      ipFailures.record(ipKey);
-      return reply.code(401).send({ error: "invalid email or password" });
-    }
+    if (!admin || !ok) return reply.code(401).send({ error: "invalid email or password" });
     failures.clear(emailKey);
+    ipFailures.release(ipKey);
 
     const token = randomBytes(32).toString("base64url");
     await pool.query("DELETE FROM sessions WHERE expires_at <= $1", [new Date(now())]);

@@ -361,3 +361,5 @@ Scope: `packages/domain/src/{certificate-admin,admin}.ts`, `apps/api/src/db/admi
 **Security review note:** a review reported that the failed-login path records only the IP counter. Checked against the file: both the email and IP counters are recorded. A multi-IP test was added anyway (5 IPs against one email locks it); removing the email counter makes it fail.
 
 **Not built:** audit-log read endpoint/page (deferred), all UI, PDF certificate, CSV-injection neutralising on export, real learner sign-in, hosting, browser end-to-end tests.
+
+**DEC-023 addendum (2026-12-10) — login race fixed.** Automated review found a check-then-record race on login: a parallel burst all passed the limit check before any failure was recorded. Confirmed with a failing test (30 parallel guesses, 30 evaluated). Fix: the attempt is recorded for the email and IP before any await and undone on success. Now at most 5 are evaluated; the other 25 get 429.

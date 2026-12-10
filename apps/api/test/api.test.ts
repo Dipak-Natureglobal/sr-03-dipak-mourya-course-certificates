@@ -130,6 +130,22 @@ describe("rate limiting on login", () => {
     for (let i = 0; i < 4; i++) expect((await login(EMAIL, "wrong password entirely")).r.statusCode).toBe(401);
   });
 
+  it("a parallel burst cannot exceed the limit: at most 5 wrong guesses are evaluated", async () => {
+    const results = await Promise.all(
+      Array.from({ length: 30 }, (_, i) => app.inject({ method: "POST", url: "/api/admin/login", payload: { email: EMAIL, password: "wrong password entirely" }, remoteAddress: `10.1.0.${i + 1}` })),
+    );
+    const codes = results.map((r) => r.statusCode);
+    expect(codes.filter((c) => c === 401).length).toBe(5);
+    expect(codes.filter((c) => c === 429).length).toBe(25);
+  });
+
+  it("a correct login in a burst still works while under the limit and leaves no stuck counter", async () => {
+    const [good, ...bad] = await Promise.all([login(), login(EMAIL, "wrong password entirely"), login(EMAIL, "wrong password entirely")]);
+    expect(good.r.statusCode).toBe(200);
+    expect(bad.map((b) => b.r.statusCode)).toEqual([401, 401]);
+    for (let i = 0; i < 3; i++) expect((await login(EMAIL, "wrong password entirely")).r.statusCode).toBe(401);
+  });
+
   it("guessing one email from many different IPs still locks that email", async () => {
     for (let i = 0; i < 5; i++) {
       const r = await app.inject({ method: "POST", url: "/api/admin/login", payload: { email: EMAIL, password: "wrong password entirely" }, remoteAddress: `10.0.0.${i + 1}` });

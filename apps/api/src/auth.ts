@@ -64,6 +64,13 @@ export class SlidingWindow {
     this.hits.set(key, list);
     if (this.hits.size > 10_000) for (const k of [...this.hits.keys()]) this.live(k);
   }
+  /** Undo the most recent record for a key (a reserved attempt that turned out to be a success). */
+  release(key: string): void {
+    const list = this.live(key);
+    list.pop();
+    if (list.length) this.hits.set(key, list);
+    else this.hits.delete(key);
+  }
   clear(key: string): void {
     this.hits.delete(key);
   }
