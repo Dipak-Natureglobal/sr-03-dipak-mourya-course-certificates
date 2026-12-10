@@ -222,3 +222,27 @@ Three lists are kept apart on purpose: CONFIRMED, ASSUMPTION (working position),
 6. Keep confirmed, assumption and unresolved apart in this log.
 7. Never mark a task, test, command or approval complete unless verified.
 8. Per feature: review requirements; list positive, negative and edge cases; write independent tests first; implement; run; fix; review security, validation and business logic; update docs and this log; commit only relevant approved changes.
+
+## DEC-019 — Import planner (F-08, F-05) rules and evidence (2026-12-10) — technical decisions under owner authority (DEC-018)
+Pure function `planImport(course, existingState, rows)`; no storage. The caller applies the plan in one transaction and writes the audit.
+
+**CONFIRMED (from earlier decisions, implemented as written)**
+- Key learner + course + module; latest `completed_at` wins (DEC-005). Valid values are kept when a row is invalid; blank never overwrites a stored score (DEC-007). An import never reactivates a withdrawn learner (D11, DEC-013). A bad `pct_complete` is a warning, not a rejection (DEC-017). Learner version = earliest row, or the stored version (DEC-008).
+
+**ASSUMPTION (technical or interpretive, reversible; no client answer exists)**
+| Rule | Impact if wrong |
+|---|---|
+| Same learner, same module, same `completed_at` in one file: the later line wins | Only affects exact-tie duplicates |
+| A stored learner's different name in an import is NOT applied; noted in audit ("name differs, kept existing") | Name corrections must come from the admin edit dialog (F-09) |
+| A stored learner's timezone and version are never changed by an import | A real version change needs the Q2 hold-and-review path |
+| A row older than the stored record is skipped, not applied | A genuine back-dated correction needs the admin edit |
+| An import row `withdrawn` for an active learner marks the learner Withdrawn (refunds arrive in the export) | If withdrawal must be admin-only, change to reject and flag |
+| A malformed line (wrong field count, unterminated quote) is reported with its line number and does not stop the file; a wrong header rejects the whole file | Policy choice |
+
+**Evidence (real export, 1,428 rows)**: parsed 1,428, malformed 0. First import: added 1,325, skipped 103 (81 superseded duplicates, 22 excluded module rows), failed 0, held 0; learners 390 (16 withdrawn). Second import of the same file: unchanged 1,325, added 0, updated 0, no learner changes. Mutation checks: reactivation allowed, blank overwrites score, older row overwrites newer, earliest duplicate wins — each makes a test fail. 106 tests, coverage 99.7% statements, 97.6% branches. An earlier mutation run was invalid because my own restore script corrupted the file; it was detected, repaired and rerun before anything was reported.
+
+**Known gaps (not yet built or tested)**
+- No storage: PostgreSQL in Docker is not available yet. The Docker engine is not running on this machine (`dockerDesktopLinuxEngine` pipe missing). Database tests (constraints at the DB boundary, transactions, concurrent import) are not written.
+- CSV malformed lines are returned by `parseCsv`, not by `planImport`; the endpoint must include them in the admin summary.
+- No length or control-character limit on learner names yet.
+- Spreadsheet-formula neutralisation (`=`, `+`, `-`, `@`) belongs where names are exported or rendered; not built.

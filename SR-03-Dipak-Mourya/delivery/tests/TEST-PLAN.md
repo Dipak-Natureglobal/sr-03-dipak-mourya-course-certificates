@@ -20,8 +20,8 @@ All tests are written before code, run independently on a fresh database, and us
 | T-14 View Certificate only when completed and passed | R-7 | withdrawn, failed, incomplete | N | N |
 | T-15 admin routes refuse anonymous and learner | R-8 | UI hidden is not enough: direct API call | N | N |
 | T-16 admin login good, bad, lockout, logout | R-8 | session invalid after logout | N | N |
-| T-17 import upsert: latest wins, re-import changes nothing, invalid keeps previous | R-6 | duplicate keys; mixed dates; bad header; empty file; CSV injection cells | N | N |
-| T-18 import cannot reactivate a withdrawn learner | R-11 | row rejected and logged; summary counts | N | N |
+| T-17 import upsert: latest wins, re-import changes nothing, invalid keeps previous | R-6 | duplicate keys; mixed dates; bad header; empty file; CSV injection cells | Y (red 2f9067b) | Y (green) |
+| T-18 import cannot reactivate a withdrawn learner | R-11 | row rejected and logged; summary counts | Y (red 2f9067b) | Y (green) |
 | T-19 admin edit of name, score, percentage, status audited | R-9 | percentage override never changes eligibility | N | N |
 | T-20 score edit moves the certificate | R-9 | drops below 70 revokes; reaching 70 issues | N | N |
 | T-21 audit log append-only and admin-only | R-10 | no edit or delete path | N | N |
@@ -34,3 +34,10 @@ All tests are written before code, run independently on a fresh database, and us
 - Coverage of `src/`: statements 99.37%, branches 96.29%, functions 92.3%.
 - Mutation check: pass mark 70 to 69, floor to round, ignoring withdrawn, month-first dates: each made a test fail; code restored.
 - Extra tests beyond T-01..T-12: time parsing (15), edge cases (18). Not yet covered: T-07..T-10, T-13..T-24 (API and UI, not built).
+
+## Run evidence update (2026-12-10, import planner)
+- `npx vitest run`: 8 files, **106 tests passed**. `npx tsc --noEmit`: clean. Coverage of `src/`: statements 99.71%, branches 97.58%, functions 94.73%.
+- New files: `csv.test.ts` (13), `import.test.ts` (23). T-17 and T-18 are covered at the planning level only. Database-level tests for them are NOT written (no Docker engine running).
+- Mutation checks (import): allow reactivation, blank overwrites score, older row overwrites newer, earliest duplicate wins. Each fails one test; code restored and verified identical to backup.
+- Real export, end to end: 1,325 added, 103 skipped, 0 failed, 0 held; re-import 0 changes.
+- Still unwritten: T-07 to T-10, T-13 to T-16, T-19 to T-24.

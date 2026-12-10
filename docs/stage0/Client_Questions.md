@@ -73,17 +73,17 @@ M9 affected learners, to send with F-series or as a reply: L-081, L-085, L-131, 
 ## Added after running the rules on the real export (add to the next client message)
 8. **M3 rows on later versions.** 14 rows are module M3 (a version 1 module) for learners whose earliest row says version 2 (13 learners) or version 3 (1 learner). Is the version on their earliest row wrong, or are these M3 rows an export error? Until you tell us we ignore the M3 rows and judge those learners on the version of their earliest row.
 
-## B1 to B10: owner decision recorded, client confirmation pending (send as ONE message once the invigilator confirms the earlier timeout)
-| # | Owner decision (working position) | Client confirmation |
-|---|---|---|
-| B1 | Final assessment is the last mandatory module: M3, M5, M7 | PENDING |
-| B2 | Withdrawn revokes the certificate automatically, logged | PENDING |
-| B3 | Certificate shows score; public verification does not | PENDING |
-| B4 | Explain: adding a course needs a definition, a course column, a pass mark | PENDING (explanation) |
-| B5 | Explain: `pct_complete` ignored, progress recomputed | PENDING (explanation) |
-| B6 | Explain: import has no email or date of birth column | PENDING (explanation) |
-| B7 | M9 learners excluded: L-081, L-085, L-131, L-153, L-190, L-283, L-364, L-378 | PENDING |
-| B8 | 14 M3 rows on version 2 or 3 learners excluded | PENDING |
-| B9 | Self-withdrawal means Withdrawn, same rules as B2 | PENDING |
-| B10 | `dd/mm/yyyy` day-first; zone-less rows learner-local | PENDING |
+## B1 to B10: owner decision recorded
+| # | Owner decision (working position) |
+|---|---|
+| B1 | Final assessment is the last mandatory module: M3, M5, M7 |
+| B2 | Withdrawn revokes the certificate automatically, logged |
+| B3 | Certificate shows score; public verification does not |
+| B4 | Explain: adding a course needs a definition, a course column, a pass mark |
+| B5 | Explain: `pct_complete` ignored, progress recomputed |
+| B6 | Explain: import has no email or date of birth column |
+| B7 | M9 learners excluded: L-081, L-085, L-131, L-153, L-190, L-283, L-364, L-378 |
+| B8 | 14 M3 rows on version 2 or 3 learners excluded |
+| B9 | Self-withdrawal means Withdrawn, same rules as B2 |
+| B10 | `dd/mm/yyyy` day-first; zone-less rows learner-local |
 Brightpath IT (via the client), kept separate and unresolved: SSO or API support and standard; test environment and accounts; email-to-Learner ID mapping; hosting, deployment ownership, domain.

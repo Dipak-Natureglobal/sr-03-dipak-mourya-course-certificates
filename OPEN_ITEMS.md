@@ -10,5 +10,5 @@
 | 6 | Exam record: model usage and timing | Dipak-Mourya | OPEN | AI does not invent it. Also confirm AI-written planning is allowed |
 | 7 | First admin email | Dipak-Mourya | OPEN | Credentials generated at setup, never committed |
 | 8 | GitHub org and repo name | Dipak-Mourya | OPEN | No remote yet. Never push main |
-| 9 | Docker available for disposable PostgreSQL tests | AI to verify | OPEN | Check when DB tests start |
+| 9 | Docker engine for disposable PostgreSQL tests | Dipak-Mourya | OPEN, blocks database tests only | Checked 2026-12-10: `docker` CLI exists but the engine is not running (pipe `dockerDesktopLinuxEngine` missing). Start Docker Desktop, then tell me |
 | 10 | Owner decisions A1 to A5, A9, B1 to B10 working positions | Dipak-Mourya | CLOSED 2026-12-10 | DEC-018. B1 to B10 client confirmation still pending (item 3) |

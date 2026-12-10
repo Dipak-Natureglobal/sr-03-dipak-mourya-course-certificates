@@ -25,3 +25,8 @@ Date: 2026-12-10 · Tier full · Track A · Gate Owner Dipak-Mourya
 - Client questions: Q1 to Q10 and F-3 done; B1 to B10 owner-decided, client confirmation pending.
 - [NEEDS-OWNER] teach-back, `prompts accept`, exam record, admin email, GitHub org and repo.
 - Tokens/cost log row: [UNVERIFIED].
+
+## Update (import planner)
+- F-08 and F-05 planner done at the pure level: 106 tests, commits 2f9067b (red) and the implementation commit after it. DEC-019 added.
+- Not done: database storage and its tests (Docker engine not running), import endpoint, admin UI.
+- [NEEDS-OWNER] start Docker Desktop; teach-back; `prompts accept`; exam record; admin email; GitHub org and repo.
