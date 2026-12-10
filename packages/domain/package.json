@@ -1,0 +1,14 @@
+{
+  "name": "@sr03/domain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure business rules for course progress and certificates (SR-03). No I/O.",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "5.6.3",
+    "vitest": "2.1.9"
+  }
+}

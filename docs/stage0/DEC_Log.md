@@ -1,0 +1,173 @@
+# DEC log
+
+## DEC-001 — Tier decision (2026-12-10)
+- Decision: tier = **full**, Track A (greenfield, empty repo, no commits).
+- Rationale: intake rule "when in doubt one tier up"; owner chose Full. Money/permissions/regulated-data floor: answered No.
+- Open: srcGlobs/testGlobs left at kit defaults — stack not yet chosen. [UNVERIFIED] until architecture pack (HG-2).
+- Decided by: repo user (named Gate Owner [UNVERIFIED — not yet named]).
+
+## DEC-002 — Owner and source globs (2026-12-10)
+- Owner / Gate Owner (HG signatures): **Dipak-Mourya**, named by repo user. Closes the open owner item in DEC-001.
+- srcGlobs: `src/**`, `lib/**`, `app/**`; testGlobs: `test/**`, `tests/**`, `**/*.test.*`, `**/*.spec.*`; matrixPath unchanged.
+- Rationale: stack not chosen, so stack-agnostic conventional globs written explicitly. Reversible default.
+- Revisit at HG-2 once architecture pack fixes the stack; log new DEC if globs change.
+
+## DEC-003 — Stack and scaffold shape (2026-12-10) — SUPERSEDED by DEC-012
+- Decision: Python 3 stdlib + pytest; `src/` library + CLI, `tests/`. Reversible default.
+- Rationale: brief names no stack (Q11 open); small, no-dependency, data is CSV/JSON. Revisit if client answers Q11.
+- Blast radius: low. Globs from DEC-002 already cover `src/**` and `tests/**`.
+
+## DEC-004 — Timestamps normalised to UTC on arrival (2026-12-10)
+- Decision: convert every incoming `completed_at` to UTC on arrival. Display in the learner's `timezone`. Client re-export not required.
+- Dates: ISO `Z` rows read as-is. `dd/mm/yyyy` rows read day-first (evidence: values such as `30/11/2026`). Zone-less rows read as wall-clock in the learner's timezone.
+- ASSUMPTION: zone-less rows are learner-local wall-clock. Not verifiable from data; confirm with the client's first real sample.
+- Blast radius: certificate dates and any cross-timezone ordering. Covered by a test (to be written first).
+
+## DEC-005 — Progress record key and duplicate rule (2026-12-10) — APPROVED by owner Dipak-Mourya
+- Key: learner_id + course_id + module_id. Learner ID alone is not the key: it would collapse 1,428 rows into 390 records.
+- Duplicates: when two rows share a key, the latest `completed_at` wins. The earlier row stays in the audit log.
+- Evidence: 64 keys have duplicates. All 64 differ in pct or time, and look like progress snapshots (e.g. L-017 M1: 20% then 40%, three minutes apart).
+- Check: once `completed_at` is parsed correctly (dd/mm for slash rows, ISO otherwise), 0 pairs show pct going down. An earlier check that showed 3 decreases was a sorting error on mixed date formats, not data.
+- Blast radius: progress percentage and completion. Test first.
+
+## DEC-006 — Certificate content and eligibility (2026-12-10) — APPROVED by owner Dipak-Mourya (public verification page excludes the score, see DEC-013 D3)
+- Certificate shows: assessment score and completion date.
+- Certificate does NOT show: completion percentage. A completed learner is always 100% by rule, so it adds nothing. Percentage stays in the admin progress view.
+- No certificate is issued when the assessment score is missing.
+- Evidence: 0 learners have their final mandatory module at 100% with no score in this export. The case can still happen in future imports.
+- Dependency: if the client answers Q1 with "no assessment required", this decision is revisited. The certificate would then show completion date and course only.
+
+## DEC-007 — Import validation and audit rules (2026-12-10) — stated by owner Dipak-Mourya
+- Validate every row before writing, and again at the database boundary (score 0 to 1, percentage 0 to 100).
+- On an update with invalid or missing values, keep the previous valid value. Log the rejected value and reason.
+- Do not overwrite existing valid values with blank or invalid ones. Blank is valid for non-assessment modules.
+- Keep an audit log of changes, rejections and reasons (old value, new value, import ID, timestamp, actor).
+- Audit data includes learner names: the developer JSON viewer is limited to admins and developers, with masking where possible. The viewer is a separate story.
+- Retain valid rows per row, not per learner: one invalid row does not block a learner's other valid rows.
+
+## DEC-008 — Client answers recorded (2026-12-10) — source: client via ask_client, Q1 to Q10
+- **Pass mark: 0.70** (70%). Not 0.40. Completion = all mandatory modules done AND final assessment score >= 0.70. Supersedes every 0.40 reference in these files.
+- **Enrolled version:** the version on the learner's earliest row. Later rows stamped "3" are an export error from the version 3 release (16 Nov 2026, midnight IST). Resolves the 21 conflicting learners (e.g. L-007, L-015, L-016). Earliest row requires correct parsing of mixed date formats (DEC-004).
+- **M9:** not a module in any version. Excluded from progress and completion. Affected learners (8 rows): L-081, L-085, L-131, L-153, L-190, L-283, L-364, L-378. Client to review.
+- **Progress:** recalculated by us from mandatory modules of the enrolled version. Optional modules never count. Export `pct_complete` ignored (client agrees: over 100 is impossible).
+- **Withdrawal (refund):** withdrawn learner never holds a certificate and is excluded from completion numbers. Withdrawal after completion is allowed.
+- **Corrections:** admin-only (client preference). A name correction reissues the certificate with the SAME certificate ID, logs the change, and the old PDF stops being valid. Supersedes the "new ID on revoke and reissue" plan.
+- **Verification:** public page by certificate ID only. Shows name, course, issue date. No email, no scores. Revoked or replaced certificates do not verify. No lookup by Learner ID.
+- **Learner access:** learners see their own scores behind normal login. Login method not yet defined (OPEN, see F-3).
+- **Courses:** PM-101 only for now. Data model must allow adding courses without rebuild (client preference).
+- **Admin view:** Name, Learner ID, Timezone, Enrolled Version, Module Completion, Completion Date, Score, Percentage, Status, plus Course and Certificate ID. Status includes Withdrawn.
+- **Public view:** Name, Course, Issue Date only.
+- **Completion date display:** learner's local date, using the timezone on their profile. Consistent with DEC-004.
+- Corrections, withdrawal and verification interact with DEC-006 and DEC-007; see DEC-009.
+
+## DEC-009 — Open conflicts and owner review (2026-12-10) — RESOLVED as defaults by DEC-013/DEC-014 (F-1 = D2, F-2 = D1, F-4 = D3, F-5 = D16). F-3 = DEC-010 to DEC-012. F-6 to F-8 = reply drafted in Client_Questions.md
+- **F-1 (conflict):** Q4(b) says existing certificates stay valid unless an admin revokes. Q7 says a refund should revoke the certificate. Which rule applies? Options: (a) auto-revoke on refund, logged; (b) admin revokes manually. Owner recommendation: (a), because the client's stated intent is "never holds a certificate" after a refund.
+- **F-2 (open):** final assessment module per version. Client said to check `course.json`, which marks no assessment. Current inference (M3, M5, M7) is from where scores appear. Needs confirmation.
+- **F-3 (open):** how learners sign in to see their own scores. Login method undefined. Blocks the learner portal.
+- **F-4 (conflict with DEC-006):** DEC-006 says the certificate shows score and completion date. The client's public verification shows no scores. Does the PDF certificate show score? Needs confirmation.
+- **F-5 (internal check):** learners who enrolled on version 1 or 2 but whose rows are all stamped "3" cannot be detected by the earliest-row rule. Check the data before build.
+- **F-6 (reply owed):** client asked us to explain in plain terms what adding a course involves. Our answer is pending.
+- **F-7 (reply owed):** client asked us to say what `pct_complete` means in the export, based on what we see. Our answer is pending.
+- **F-8 (reply owed):** client asked which import columns we see and whether any email or date of birth is present. None present. Columns: learner_id, learner_name, timezone, enrolled_version, module_id, completed_at, assessment_score, pct_complete, enrollment_status.
+- **Owner decisions still open:** O1 stack (DEC-003 superseded), O2 admin accounts, O3 to O9 (see Business_Review.md section 4). Also: DEC-003 is superseded by the web-app scope.
+
+## DEC-010 — Learner sign-in direction (2026-12-10) — owner Dipak-Mourya approved goal, client answered
+- Goal: reuse the learner's existing platform login (client preference, not a rule). No new learner passwords, no learner emails needed.
+- Client does not know whether the platform supports single sign-on or an API. Client will connect developers with their IT or platform team once told what is needed.
+- Fallback: one-time email code. Acceptable to the client, but needs learner emails. Client will confirm what can be shared first.
+- Status: NOT BLOCKING the admin portal, CSV import, verification page or certificates. Blocks the learner login (F-06 learner score view) only.
+- Open: list of technical questions for the client's IT team (OIDC/SAML/API, test environment, claims returned, who owns it).
+- Public verification (certificate ID) needs no login and can be built now.
+
+## DEC-011 — Learner sign-in: client approval (2026-12-10) — client answered F-3c
+- Approved by client (conditional): host the portal under the Brightpath domain and reuse the existing Brightpath login. Condition: Brightpath IT confirms the platform supports it.
+- Fallback approved by client (preference, not a rule): one-time email code (OTP), using each learner's registered email mapped to Learner ID. Client must confirm with IT how the mapping is shared.
+- Constraint from client: learner emails are used ONLY for sign-in. Never shown, exported or reused.
+- Constraint from client: the public certificate verification page stays open, no login.
+- Implication: the portal URL and hosting depend on the Brightpath domain, which is a deployment decision for the owner (O1).
+- Open: IT confirmation of platform login support; email-to-Learner ID mapping format; test environment. The question was put to the client, who will relay to IT. Our questions went to the client, not directly to their IT team (the tool reaches only the client).
+
+## DEC-012 — Stack (O1) and learner authentication approach (2026-12-10) — owner Dipak-Mourya
+Supersedes DEC-003 (Python CLI/library) and replaces the Python/SQLite recommendation in Business_Review O1.
+
+**Stack (proposed, approved to proceed):**
+| Layer | Technology | Purpose |
+|---|---|---|
+| Frontend | Next.js + TypeScript | Learner and admin portals |
+| Backend | Fastify + TypeScript | REST APIs and business logic |
+| Database | PostgreSQL | Learners, courses, scores, certificates, audit logs |
+| Admin authentication | JWT + secure HTTP-only cookies | Admin login |
+| CSV processing | Papa Parse or csv-parse | CSV upload and validation |
+| PDF generation | Playwright | Certificates from HTML templates |
+| Validation | Zod | Request and data validation |
+| Testing | Vitest + Fastify inject | Unit and API integration tests |
+
+**Hosting and deployment — UNCONFIRMED (pending Brightpath IT):**
+- Hosting provider: unconfirmed.
+- Deployment ownership (who deploys and runs it): unconfirmed.
+- Domain configuration (client proposed hosting under the Brightpath domain, DEC-011): unconfirmed.
+- Rule: implementation must not depend on a specific hosting provider. Configuration through environment variables; no provider-specific services or SDKs in code. Containerisable build.
+
+**Learner authentication:**
+- Primary: reuse the existing Brightpath login, only if Brightpath IT confirms secure integration is supported.
+- Fallback: one-time email verification (OTP), if existing login integration is not supported.
+- Learner email addresses are used for authentication only, mapped to Learner ID. No other use: not displayed, not exported, not in audit-log views, not in analytics.
+- Email-to-Learner ID mapping: UNCONFIRMED, pending Brightpath IT.
+- Rule: implementation must not depend on a specific authentication method. Build the learner session behind a replaceable interface (an `AuthProvider` boundary), with the OTP and platform-login providers as interchangeable implementations. Admin login (email and password, JWT cookie) is separate and unaffected.
+
+**Public certificate verification:** accessible with no login, by certificate ID only (DEC-008).
+
+**Consequences**
+- The learner score view cannot be completed until authentication is confirmed. Admin portal, CSV import, certificate generation and public verification are not blocked.
+- Test authentication with a fake provider until IT confirms.
+- [NEEDS-OWNER] Brightpath IT confirmation of: platform login support (and standard), test environment, email-to-Learner ID mapping format, hosting and domain ownership.
+- DONE (DEC-013 D17): `.ai-first/config.json` globs updated. Original note: log a DEC when changed (DEC-002 set Python-neutral globs, which still match `src/**` and `tests/**` but not a `apps/**` monorepo layout).
+
+## DEC-013 — Recommended solutions adopted as defaults before build (2026-12-10) — ADOPTED AS DEFAULT, owner Dipak-Mourya may override any item
+Rule used: purely technical, reversible items are taken as defaults and logged. Items touching scope or client commitment are marked CLIENT-CONFIRM and stay open until the client answers; the build proceeds behind a setting or interface so a different answer is cheap.
+
+| # | Decision | Reason | Reversible? | Status |
+|---|---|---|---|---|
+| D1 | **Final assessment** is the last mandatory module of each version (M3 v1, M5 v2, M7 v3), stored as an `is_assessment` flag in the course data. Eligibility code reads only the flag. | Scores appear only on those modules. A data flag means a wrong guess is a one-line data fix, not a code change. | Yes | CLIENT-CONFIRM (client asked us to check `course.json`; reply drafted) |
+| D2 | **Refund / Withdrawn revokes the certificate automatically**, logged, only an admin can reverse. | Client: a withdrawn learner "never holds a certificate" (Q4a, Q7). Automatic revoke makes that rule hold without relying on someone remembering. Resolves Q4b vs Q7 in favour of Q7. | Yes (setting) | CLIENT-CONFIRM |
+| D3 | **Certificate (PDF) shows: name, course, issue date, certificate ID, assessment score** (DEC-006 stands). The **public verification page shows only name, course, issue date** and the validity state. | Client's "no scores" applies to the public verification link (Q8, Q10). The certificate document the learner holds can carry the score, which the owner approved in DEC-006. Keeps both approvals true. | Yes (template flag) | CLIENT-CONFIRM |
+| D4 | **Issue date** = the completion date of the last required step (final mandatory module or passing score, whichever is later), shown in the learner's local timezone; stored in UTC. | Client uses "issue date" and wants local date (Q10). Deriving it from the data keeps re-imports from changing it. | Yes | Default |
+| D5 | **Score used** = the score on the final assessment module with the latest `completed_at`. | 28 learners have more than one score. Latest matches DEC-005 (latest wins). | Yes | Default |
+| D6 | **Pass check uses whole hundredths**: store score as integer 0 to 100, pass is `score >= 70`. | Avoids float errors such as 0.7 vs 0.70000001 at the boundary. 0.69 fails, 0.70 passes. | Yes | Default |
+| D7 | **Certificate ID** = random, unguessable (not sequential), unique, never reused. | Verification is public by ID only. A sequential ID would let anyone enumerate certificates. | No after issue | Default |
+| D8 | **Certificate generation**: HTML template rendered to PDF (Playwright). PDFs are regenerated from data, with a version number; verification checks the database state, not the file. | The old PDF must stop being valid on correction (Q4c). Checking the database makes that true even if someone keeps an old file. | Yes | Default |
+| D9 | **Admin accounts**: first admin seeded from environment variables, passwords hashed with argon2, HTTP-only SameSite cookie, CSRF protection, login rate-limit and lockout, one role. No self sign-up. | Brief gives email and password login. No secrets in git (kit rule 5). Smallest design that meets "separate /admin with login". | Yes | Default |
+| D10 | **Admin edit rules**: edits to name, score, percentage, status are audit-logged with old value, new value, actor, reason. Percentage edit is a flagged override and never affects eligibility. Score edit that drops below 70 or removes the score revokes the certificate; one that reaches 70 issues one. Only admins can move a Withdrawn learner back, with a mandatory reason. | Percentage is recomputed (DEC-008), so an edit must not decide certificates. Score is the real gate, so editing it must move the certificate with it. A reason keeps the permanent-withdrawal rule auditable. | Yes | Default |
+| D11 | **Import cannot reactivate** a withdrawn learner. Such rows are rejected and logged. | Requirement 3: only admins change a withdrawn status. | Yes | Default |
+| D12 | **Learner self-withdrawal** sets the same Withdrawn status, is permanent, idempotent, requires a confirmation modal, and revokes any certificate (D2). | Requirement 3 and Q7. One status means one set of rules. | Yes | Default |
+| D13 | **Search and paging**: server-side search (learner ID, name), page size 25, "load more" uses the same query and page cursor as pagination; total counts always match the filter. | "Search and pagination work correctly together" is only provable if both use one query contract. | Yes | Default |
+| D14 | **Learner lookup, public**: none. Learners reach their own record only after sign-in. Learner sign-in sits behind an `AuthProvider` interface; a fake provider is used in tests until Brightpath IT confirms. | Q5 and DEC-011/012. Avoids guessable-ID enumeration, and keeps the build independent of the unconfirmed method. | Yes | Default |
+| D15 | **Repo layout**: `apps/web` (Next.js), `apps/api` (Fastify), `packages/domain` (pure rules: progress, eligibility, validation, no I/O), `db/migrations`. | Putting the rules in a pure package means the business logic is unit-testable without a database or server, which is what the test requirements ask for. | Yes | Default |
+| D16 | **Held learners**: learners whose version cannot be settled by the earliest-row rule are held with no certificate and listed in the import summary. | Q2: earliest row is the real version. Where it cannot be determined, guessing risks a wrong certificate. | Yes | Default |
+| D17 | **`.ai-first/config.json` globs** extended to the new layout (see config diff). | DEC-002 globs would not match `apps/**` or `packages/**`, so the kit's trace rules would miss the code. | Yes | Done |
+
+CLIENT-CONFIRM items D1, D2, D3 go to the client as one reply. Brightpath IT items (hosting, login, email mapping) stay as in DEC-012.
+
+## DEC-014 — Owner delegation and approval of defaults (2026-12-10)
+- Owner Dipak-Mourya instructed the AI to answer the open owner questions on the owner's behalf and update all files so implementation can start.
+- Applied: DEC-013 D1 to D17 are APPROVED as the working decisions, under the owner's instruction. The owner can override any item; an override needs a new DEC.
+- Not delegated and NOT done: **HG-1 sign-off**. The AI never passes a gate. The Scope Lock stays unsigned until the owner signs it with teach-back.
+- Still needs the client: D1, D2, D3 (one reply drafted in `Client_Questions.md`). Build proceeds with the defaults behind data flags and settings so a different answer is a small change.
+- Still needs Brightpath IT (via the client): hosting, domain, login method, email-to-Learner ID mapping, test environment. Build is independent of these (DEC-012).
+- Risk accepted by the owner: code written under D1 to D3 may change if the client answers differently.
+
+## DEC-015 — HG-1 Scope Lock signed (2026-12-10)
+- Gate Owner Dipak-Mourya filled the sign-off line in `docs/stage0/Scope_Lock.md` (date 10-12-2026). Evidence: file on disk.
+- Teach-back, required by the gate, is not recorded anywhere. [UNVERIFIED]
+- Build may start with the failing domain tests (T-01 to T-06, T-11, T-12). D1 to D3 still await client confirmation.
+
+## DEC-016 — Domain rule defaults used by the first failing tests (2026-12-10) — owner delegation (DEC-014)
+- Module completion: a module row counts as completed when `completed_at` is present. Every row in the export has it (checked: 0 blank). `pct_complete` is not used (Q9).
+- Progress percent: `floor(completed mandatory / total mandatory * 100)`. Floored, never rounded up, so no learner shows 100% early.
+- Duplicate rows for the same module count once (DEC-005).
+- Score: parsed as an exact decimal from 0 to 1 with at most two decimals, then stored as whole hundredths (`0.70` to 70). Anything else is invalid, including `70`. Pass is hundredths >= 70 (D6).
+- Latest assessment row wins for the score (D5).
+- Enrolled version: earliest `completed_at` instant, compared as real time (not text). Zone-less timestamps are read in the learner's timezone (DEC-004). If the earliest rows disagree, no version is returned and the learner is held (D16).
+- Row validation: learner ID `L-` plus three digits; enrolled version must exist in the course; percentage integer 0 to 100; module not in the version is "excluded" and reported, not rejected (Q3, T-12).
+- Ineligibility reason codes: `withdrawn`, `mandatory module incomplete`, `score missing`, `score invalid`, `below pass mark`.
+- Not yet verified with the client: the `completed_at` presence rule, and the assumed final-assessment flags M3, M5, M7 (D1, awaiting client).
